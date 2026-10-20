@@ -126,7 +126,7 @@
         <i data-lucide="calculator" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
         <span>Formula Calculation: </span>
         <code class="bg-white dark:bg-slate-900 px-2 py-0.5 rounded text-indigo-600 dark:text-indigo-300 font-mono text-[11px]">
-          60% × (<span x-text="metrics.totalBusinessDays"></span> Bus Days - <span x-text="metrics.ptoDays"></span> PTO - <span x-text="metrics.bankHolidays"></span> Holidays) = <span x-text="metrics.rawRequiredExact.toFixed(2)"></span> → <span class="font-bold underline" x-text="metrics.requiredOfficeDays"></span> days
+          60% × (<span x-text="metrics.totalBusinessDays"></span> Bus Days - <span x-text="metrics.ptoDays"></span> PTO - <span x-text="metrics.sickDays"></span> Sick - <span x-text="metrics.bankHolidays"></span> Holidays) = <span x-text="metrics.rawRequiredExact.toFixed(2)"></span> → <span class="font-bold underline" x-text="metrics.requiredOfficeDays"></span> days
         </code>
       </div>
       <div class="text-[11px] font-semibold text-slate-500">
@@ -520,8 +520,8 @@
             }
           }
 
-          // Formula: 60% of (total business days - PTOs - bank holidays)
-          const netWorkingDays = Math.max(0, totalBusinessDays - ptoDays - bankHolidays);
+          // Formula: 60% of (total business days - PTOs - sick days - bank holidays)
+          const netWorkingDays = Math.max(0, totalBusinessDays - ptoDays - sickDays - bankHolidays);
           const rawRequiredExact = 0.60 * netWorkingDays;
           const requiredOfficeDays = Math.ceil(rawRequiredExact);
 
