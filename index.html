@@ -1,272 +1,206 @@
 <!DOCTYPE html>
-<html lang="en" x-data="wfhTracker()" :class="{ 'dark': darkMode }">
+<html lang="en" x-data="wfhTracker()" :class="{ 'night': darkMode }">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>WFH Tracker - Hybrid Attendance Log</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class'
-    }
-  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WFH Tracker</title>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.10/dist/cdn.min.js"></script>
-  <script src="https://unpkg.com/lucide@0.344.0/dist/umd/lucide.min.js"></script>
   <style>
+    @font-face { font-family: "Big Shoulders"; font-weight: 100 900; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/big-shoulders@5.3.1/files/big-shoulders-latin-wght-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Libre Franklin"; font-weight: 100 900; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/libre-franklin@5.3.1/files/libre-franklin-latin-wght-normal.woff2") format("woff2"); }
+
+    :root {
+      --sky: #bfe2f3;
+      --ink: #0d2b2a;
+      --ink-soft: #2f5557;
+      --sheet: #f3fafd;
+      --line: #97c4d8;
+      --wall: #17594f;
+      --wall-dark: #0f443c;
+      --glass: #0b332e;
+      --glass-text: #b9ded5;
+      --street: #7fb3c9;
+      /* window colors */
+      --lit: #ffd43b;
+      --pto: #ff9466;
+      --sick: #f79ac0;
+      --holiday: #d5eefc;
+      --on-window: #1f1a10;
+    }
+    .night {
+      --sky: #111a3a;
+      --ink: #eaf1ff;
+      --ink-soft: #a9b7dc;
+      --sheet: #1b2650;
+      --line: #3a4a82;
+      --wall: #1c5049;
+      --wall-dark: #123a35;
+      --glass: #081f1d;
+      --glass-text: #a5cfc5;
+      --street: #0a1026;
+      color-scheme: dark;
+    }
+
     [x-cloak] { display: none !important; }
+    * { box-sizing: border-box; margin: 0; }
+    html { background: var(--sky); }
+    body { min-height: 100vh; background: linear-gradient(var(--sky), var(--sky)); color: var(--ink); font: 400 1rem/1.45 "Libre Franklin", "Franklin Gothic Medium", Arial, sans-serif; transition: background-color .3s, color .3s; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+    .page { max-width: 1080px; margin: 0 auto; padding: 1rem 1rem 0; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .top h1 { font-size: 1rem; font-weight: 700; }
+    .quiet { background: none; border: 0; padding: .6rem 0; font-size: .9375rem; font-weight: 600; text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 1px; }
+
+    /* Where you stand */
+    .status { padding: 1.25rem 0 1.5rem; }
+    .status-line { font: 800 clamp(2.75rem, 13.5vw, 5rem)/.92 "Big Shoulders", Impact, "Arial Narrow", sans-serif; letter-spacing: -.01em; text-wrap: balance; }
+    .status-sub { margin-top: .75rem; color: var(--ink-soft); }
+    .meter { display: flex; gap: 3px; margin-top: 1rem; max-width: 30rem; }
+    .meter i { flex: 1; height: 1.25rem; background: var(--glass); }
+    .meter i.on { background: var(--lit); box-shadow: inset 0 0 0 2px var(--wall-dark); }
+
+    /* Paint picker */
+    .picker h2, .sums h2 { font-size: 1rem; font-weight: 700; margin-bottom: .6rem; }
+    .paints { display: grid; grid-template-columns: repeat(2, 1fr); gap: .4rem; }
+    .paint { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding: .35rem .6rem; background: var(--sheet); border: 2px solid transparent; text-align: left; font-size: .9375rem; line-height: 1.15; }
+    .paint[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; }
+    .paint:last-of-type { grid-column: 1 / -1; }
+    .chip { flex: none; width: 1.25rem; height: 1.6rem; border: 2px solid var(--wall-dark); background: var(--fill, var(--glass)); }
+
+    /* One fill per status, shared by the picker and the windows */
+    .OFFICE { --fill: var(--lit); }
+    .PTO { --fill: var(--pto); }
+    .SICK { --fill: var(--sick); }
+    .HOLIDAY { --fill: var(--holiday); }
+    .HALF_PTO { --fill: linear-gradient(var(--glass) 50%, var(--pto) 50%); }
+    .HALF_SICK { --fill: linear-gradient(var(--glass) 50%, var(--sick) 50%); }
+    .OFFICE_HALF_PTO { --fill: linear-gradient(var(--lit) 50%, var(--pto) 50%); }
+    .OFFICE_HALF_SICK { --fill: linear-gradient(var(--lit) 50%, var(--sick) 50%); }
+
+    /* The building */
+    .tower { margin-top: 3.75rem; }
+    .roof { position: relative; height: .75rem; margin: 0 12%; background: var(--wall-dark); }
+    .roof::before, .roof::after { content: ""; position: absolute; bottom: 100%; width: 5px; height: 2.5rem; background: var(--wall-dark); }
+    .roof::before { left: 30%; }
+    .roof::after { right: 30%; height: 1.9rem; }
+    .wall { background: var(--wall); padding: 0 .6rem .9rem; }
+    .sign { display: flex; align-items: center; justify-content: space-between; margin: 0 -.6rem .75rem; background: var(--wall-dark); color: #fff; }
+    .sign h2 { font: 800 clamp(1.75rem, 8vw, 2.5rem)/1 "Big Shoulders", Impact, "Arial Narrow", sans-serif; text-align: center; }
+    .sign button { width: 3.5rem; height: 3.5rem; background: none; border: 0; }
+    .sign button:hover { background: var(--wall); }
+    .sign svg { display: block; margin: auto; }
+    .tower :focus-visible { outline-color: #fff; }
+    .floors { display: grid; grid-template-columns: .58fr repeat(5, 1fr) .58fr; gap: .4rem; }
+    .dow { color: #e2f3ee; font-size: .8125rem; font-weight: 600; text-align: center; padding-bottom: .1rem; }
+    .win { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; height: 4.6rem; padding: .3rem .3rem .35rem; border: 0; background: var(--fill, var(--glass)); color: var(--glass-text); text-align: left; }
+    .win b { font-size: 1rem; line-height: 1; font-weight: 700; }
+    .win span { font-size: .75rem; line-height: 1.1; font-weight: 600; overflow-wrap: anywhere; }
+    button.win:hover { box-shadow: inset 0 0 0 2px #fff; }
+    .win.OFFICE, .win.PTO, .win.SICK, .win.HOLIDAY, .win.OFFICE_HALF_PTO, .win.OFFICE_HALF_SICK, .win.HALF_PTO span, .win.HALF_SICK span { color: var(--on-window); }
+    .win.today { outline: 3px solid #fff; outline-offset: 0; }
+    .win.bricked { background: var(--wall-dark); color: #94c2b7; }
+    .win.bricked b { font-weight: 500; font-size: .875rem; }
+    .win.blank { visibility: hidden; }
+    .full { display: none; }
+    .lobby { height: 3.25rem; background: var(--wall-dark); display: flex; justify-content: center; align-items: flex-end; gap: 3px; }
+    .lobby i { width: 1.6rem; height: 2.4rem; background: var(--lit); }
+    .street { height: 1rem; margin: 0 -1rem; background: var(--street); }
+
+    /* How the number is worked out */
+    .sums { padding: 1.75rem 0 .5rem; }
+    .sums dl { background: var(--sheet); padding: .25rem 1rem; }
+    .sums div { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+    .sums div:last-child { border: 0; }
+    .sums dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .sums .total { font-weight: 700; border-top: 2px solid var(--ink); border-bottom: 0; }
+    .sums .total dd { font-weight: 800; }
+    .foot { padding-bottom: 2rem; }
+
+    @media (min-width: 860px) {
+      .page { display: grid; grid-template-columns: 21rem 1fr; grid-template-rows: auto auto auto 1fr; column-gap: 3.5rem; padding: 1.5rem 2rem 0; }
+      .top { grid-column: 1 / -1; }
+      .status, .picker, .sums { grid-column: 1; }
+      .tower { grid-column: 2; grid-row: 2 / 5; display: flex; flex-direction: column; margin-top: 3.5rem; }
+      .street { margin: 0 -2rem; }
+      .wall { flex: 1; display: flex; flex-direction: column; padding: 0 1.25rem 1.25rem; }
+      .sign { margin: 0 -1.25rem 1rem; }
+      .floors { flex: 1; gap: .7rem; grid-template-rows: auto; grid-auto-rows: 1fr; }
+      .win { height: auto; min-height: 5.5rem; padding: .5rem .55rem; }
+      .full { display: inline; }
+      .brief { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
-<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen font-sans antialiased pb-12 transition-colors duration-200">
+<body>
+  <main class="page">
+    <header class="top">
+      <h1>WFH Tracker</h1>
+      <button type="button" class="quiet" @click="toggleDarkMode()" x-text="darkMode ? 'Switch to day' : 'Switch to night'"></button>
+    </header>
 
-  <!-- Header -->
-  <header class="bg-indigo-600 dark:bg-indigo-900 text-white py-6 shadow-md mb-6 transition-colors duration-200">
-    <div class="max-w-5xl mx-auto px-4 flex justify-between items-center">
-      <div class="flex items-center space-x-3">
-        <i data-lucide="building-2" class="w-8 h-8"></i>
-        <div>
-          <h1 class="text-2xl font-bold tracking-tight">WFH Tracker</h1>
-          <p class="text-xs text-indigo-200 font-medium">Hybrid Attendance & Compliance Log</p>
-        </div>
+    <section class="status" aria-live="polite">
+      <p class="status-line" x-text="statusLine"></p>
+      <p class="status-sub"><span x-text="metrics.actualOfficeDays"></span> of <span x-text="metrics.requiredOfficeDays"></span> required office days in <span x-text="monthYearLabel"></span></p>
+      <div class="meter" aria-hidden="true">
+        <template x-for="n in metrics.requiredOfficeDays" :key="n"><i :class="{ on: n <= metrics.actualOfficeDays }"></i></template>
       </div>
-      
-      <div class="flex items-center gap-2">
-        <button 
-          @click="toggleDarkMode()" 
-          class="p-2 bg-indigo-500 hover:bg-indigo-700 dark:bg-indigo-800 dark:hover:bg-indigo-700 text-white rounded-lg transition flex items-center justify-center"
-          :title="darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
-        >
-          <i x-show="!darkMode" data-lucide="moon" class="w-4 h-4"></i>
-          <i x-show="darkMode" x-cloak data-lucide="sun" class="w-4 h-4"></i>
-        </button>
+    </section>
 
-        <button @click="resetMonth()" class="text-xs bg-indigo-500 hover:bg-indigo-700 dark:bg-indigo-800 dark:hover:bg-indigo-700 text-white py-2 px-3 rounded-lg transition flex items-center gap-1 font-medium">
-          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Month
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main class="max-w-5xl mx-auto px-4 space-y-6">
-
-    <!-- Month Navigation & Controls -->
-    <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">
-      <div class="flex items-center gap-3">
-        <button @click="prevMonth()" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition">
-          <i data-lucide="chevron-left" class="w-5 h-5 text-slate-600 dark:text-slate-300"></i>
-        </button>
-        <h2 class="text-xl font-bold text-slate-900 dark:text-white min-w-[180px] text-center" x-text="monthYearLabel"></h2>
-        <button @click="nextMonth()" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition">
-          <i data-lucide="chevron-right" class="w-5 h-5 text-slate-600 dark:text-slate-300"></i>
-        </button>
-      </div>
-
-      <!-- Target Policy Badge -->
-      <div class="flex items-center gap-2 text-xs font-semibold bg-slate-50 dark:bg-slate-900 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
-        <i data-lucide="shield-check" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
-        <span class="text-slate-600 dark:text-slate-400">Target Policy:</span>
-        <span class="text-indigo-600 dark:text-indigo-400 font-bold">60% Office Requirement</span>
-      </div>
-    </div>
-
-    <!-- Metrics Breakdown Cards -->
-    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-      <!-- Total Business Days -->
-      <div class="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Business Days</p>
-        <p class="text-xl font-extrabold text-slate-900 dark:text-white mt-1" x-text="metrics.totalBusinessDays"></p>
-        <p class="text-[10px] text-slate-400 mt-0.5">Mon–Fri Excl. Weekend</p>
-      </div>
-
-      <!-- Bank Holidays -->
-      <div class="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <p class="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Holidays</p>
-        <p class="text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-1" x-text="metrics.bankHolidays"></p>
-        <p class="text-[10px] text-slate-400 mt-0.5">Observed Market Holidays</p>
-      </div>
-
-      <!-- PTO Taken -->
-      <div class="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <p class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">PTO Days</p>
-        <p class="text-xl font-extrabold text-purple-600 dark:text-purple-400 mt-1" x-text="metrics.ptoDays"></p>
-        <p class="text-[10px] text-slate-400 mt-0.5">Vacation & Half PTOs</p>
-      </div>
-
-      <!-- Sick Days -->
-      <div class="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <p class="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider">Sick Days</p>
-        <p class="text-xl font-extrabold text-rose-600 dark:text-rose-400 mt-1" x-text="metrics.sickDays"></p>
-        <p class="text-[10px] text-slate-400 mt-0.5">Medical & Half Sicks</p>
-      </div>
-
-      <!-- Required Office Days -->
-      <div class="bg-indigo-50 dark:bg-slate-800/80 p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-800 shadow-sm">
-        <p class="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 uppercase tracking-wider">Required Office</p>
-        <div class="flex items-baseline gap-1 mt-1">
-          <p class="text-xl font-extrabold text-indigo-700 dark:text-indigo-300" x-text="metrics.requiredOfficeDays"></p>
-          <span class="text-xs font-semibold text-indigo-500 dark:text-indigo-400" x-text="'(' + metrics.rawRequiredExact.toFixed(2) + ')'"></span>
-        </div>
-        <p class="text-[10px] text-indigo-500/80 dark:text-indigo-400/80 mt-0.5">60% of Net Working Days</p>
-      </div>
-
-      <!-- Actual Office Days Logging Status -->
-      <div class="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm"
-        :class="metrics.actualOfficeDays >= metrics.requiredOfficeDays ? 'border-l-4 border-l-emerald-500' : 'border-l-4 border-l-amber-500'">
-        <p class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Actual Office</p>
-        <p class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1" x-text="metrics.actualOfficeDays"></p>
-        <p class="text-[10px] font-medium mt-0.5" 
-           :class="metrics.actualOfficeDays >= metrics.requiredOfficeDays ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'"
-           x-text="metrics.actualOfficeDays >= metrics.requiredOfficeDays ? 'Target Met ✓' : (metrics.requiredOfficeDays - metrics.actualOfficeDays) + (metrics.requiredOfficeDays - metrics.actualOfficeDays === 1 ? ' day remaining' : ' days remaining')">
-        </p>
-      </div>
-    </div>
-
-    <!-- Formula Detail Banner -->
-    <div class="bg-slate-100 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-1.5 font-medium">
-        <i data-lucide="calculator" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
-        <span>Formula Calculation: </span>
-        <code class="bg-white dark:bg-slate-900 px-2 py-0.5 rounded text-indigo-600 dark:text-indigo-300 font-mono text-[11px]">
-          60% × (<span x-text="metrics.totalBusinessDays"></span> Bus Days - <span x-text="metrics.ptoDays"></span> PTO - <span x-text="metrics.sickDays"></span> Sick - <span x-text="metrics.bankHolidays"></span> Holidays) = <span x-text="metrics.rawRequiredExact.toFixed(2)"></span> → <span class="font-bold underline" x-text="metrics.requiredOfficeDays"></span> days
-        </code>
-      </div>
-      <div class="text-[11px] font-semibold text-slate-500">
-        Net Base = <span class="text-slate-800 dark:text-slate-200" x-text="metrics.netWorkingDays"></span> days
-      </div>
-    </div>
-
-    <!-- Legend & Mark Mode Bar -->
-    <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-3">
-      <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Select Mark Mode (Tap a weekday to apply):</div>
-      <div class="flex flex-wrap gap-2">
-        <button @click="activeStatus = 'OFFICE'" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5"
-          :class="activeStatus === 'OFFICE' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600'">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Office Day
-        </button>
-        <button @click="activeStatus = 'PTO'" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5"
-          :class="activeStatus === 'PTO' ? 'bg-purple-600 text-white border-purple-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600'">
-          <span class="w-2.5 h-2.5 rounded-full bg-purple-500 inline-block"></span> Full PTO
-        </button>
-        <button @click="activeStatus = 'HALF_PTO'" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5"
-          :class="activeStatus === 'HALF_PTO' ? 'bg-violet-600 text-white border-violet-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600'">
-          <span class="w-2.5 h-2.5 rounded-full bg-violet-400 inline-block"></span> Half PTO (0.5)
-        </button>
-        <button @click="activeStatus = 'SICK'" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5"
-          :class="activeStatus === 'SICK' ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600'">
-          <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Full Sick Day
-        </button>
-        <button @click="activeStatus = 'HALF_SICK'" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5"
-          :class="activeStatus === 'HALF_SICK' ? 'bg-pink-600 text-white border-pink-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600'">
-          <span class="w-2.5 h-2.5 rounded-full bg-pink-400 inline-block"></span> Half Sick (0.5)
-        </button>
-        <button @click="activeStatus = 'OFFICE_HALF_PTO'" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5"
-          :class="activeStatus === 'OFFICE_HALF_PTO' ? 'bg-teal-600 text-white border-teal-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600'">
-          <span class="w-2.5 h-2.5 rounded-full bg-teal-500 inline-block"></span> Office + Half PTO
-        </button>
-        <button @click="activeStatus = 'OFFICE_HALF_SICK'" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5"
-          :class="activeStatus === 'OFFICE_HALF_SICK' ? 'bg-cyan-600 text-white border-cyan-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600'">
-          <span class="w-2.5 h-2.5 rounded-full bg-cyan-500 inline-block"></span> Office + Half Sick
-        </button>
-        <button @click="activeStatus = 'HOLIDAY'" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5"
-          :class="activeStatus === 'HOLIDAY' ? 'bg-amber-600 text-white border-amber-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600'">
-          <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Market Holiday
-        </button>
-        <button @click="activeStatus = 'NONE'" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5"
-          :class="activeStatus === 'NONE' ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600'">
-          <span class="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block"></span> Clear Day
-        </button>
-      </div>
-    </div>
-
-    <!-- Calendar Grid -->
-    <div class="bg-white dark:bg-slate-800 p-3 sm:p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-4">
-      
-      <!-- Headers -->
-      <div class="grid grid-cols-7 gap-1 sm:gap-2 text-center text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-        <span>Sun</span>
-        <span>Mon</span>
-        <span>Tue</span>
-        <span>Wed</span>
-        <span>Thu</span>
-        <span>Fri</span>
-        <span>Sat</span>
-      </div>
-
-      <!-- Days -->
-      <div class="grid grid-cols-7 gap-1 sm:gap-2">
-        <template x-for="day in calendarDays" :key="day.dateStr">
-          <div 
-            @click="day.isCurrentMonth && !day.isWeekend && setDayStatus(day.dateStr)"
-            class="min-h-[72px] sm:min-h-[84px] p-1 sm:p-2 rounded-xl border text-left transition flex flex-col justify-between relative group"
-            :class="{
-              'cursor-pointer hover:border-indigo-400': day.isCurrentMonth && !day.isWeekend,
-              'cursor-not-allowed': day.isCurrentMonth && day.isWeekend,
-              'opacity-30 bg-slate-50 dark:bg-slate-900 border-slate-100 dark:border-slate-800 cursor-not-allowed': !day.isCurrentMonth,
-              'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700': day.isCurrentMonth && !day.status,
-              'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800': day.status === 'OFFICE',
-              'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800': day.status === 'PTO',
-              'bg-violet-50 dark:bg-violet-950/40 border-violet-300 dark:border-violet-800': day.status === 'HALF_PTO',
-              'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800': day.status === 'SICK',
-              'bg-pink-50 dark:bg-pink-950/40 border-pink-300 dark:border-pink-800': day.status === 'HALF_SICK',
-              'bg-teal-50 dark:bg-teal-950/40 border-teal-300 dark:border-teal-800': day.status === 'OFFICE_HALF_PTO',
-              'bg-cyan-50 dark:bg-cyan-950/40 border-cyan-300 dark:border-cyan-800': day.status === 'OFFICE_HALF_SICK',
-              'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800': day.status === 'HOLIDAY',
-              'ring-2 ring-indigo-500 font-bold': day.isToday
-            }"
-          >
-            <!-- Day Number -->
-            <div class="flex justify-between items-start">
-              <span class="text-xs sm:text-sm font-semibold" 
-                    :class="day.isWeekend ? 'text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200'"
-                    x-text="day.dayNumber"></span>
-              
-              <template x-if="day.isToday">
-                <span class="hidden sm:inline text-[9px] bg-indigo-600 text-white font-bold px-1.5 py-0.5 rounded-full">TODAY</span>
-              </template>
-            </div>
-
-            <!-- Tags -->
-            <div class="mt-1">
-              <template x-if="day.status === 'OFFICE'">
-                <span class="inline-block text-[9px] sm:text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 px-0.5 sm:px-1.5 py-0.5 rounded-md"><span class="hidden sm:inline">In </span>Office</span>
-              </template>
-              <template x-if="day.status === 'PTO'">
-                <span class="inline-block text-[9px] sm:text-[10px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-900/60 px-0.5 sm:px-1.5 py-0.5 rounded-md"><span class="hidden sm:inline">Full </span>PTO</span>
-              </template>
-              <template x-if="day.status === 'HALF_PTO'">
-                <span class="inline-block text-[9px] sm:text-[10px] font-bold text-violet-700 dark:text-violet-300 bg-violet-100 dark:bg-violet-900/60 px-0.5 sm:px-1.5 py-0.5 rounded-md">0.5 PTO</span>
-              </template>
-              <template x-if="day.status === 'SICK'">
-                <span class="inline-block text-[9px] sm:text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-900/60 px-0.5 sm:px-1.5 py-0.5 rounded-md"><span class="hidden sm:inline">Full </span>Sick</span>
-              </template>
-              <template x-if="day.status === 'HALF_SICK'">
-                <span class="inline-block text-[9px] sm:text-[10px] font-bold text-pink-700 dark:text-pink-300 bg-pink-100 dark:bg-pink-900/60 px-0.5 sm:px-1.5 py-0.5 rounded-md">0.5 Sick</span>
-              </template>
-              <template x-if="day.status === 'OFFICE_HALF_PTO'">
-                <span class="inline-block text-[9px] sm:text-[10px] font-bold text-teal-700 dark:text-teal-300 bg-teal-100 dark:bg-teal-900/60 px-0.5 sm:px-1.5 py-0.5 rounded-md">Office +0.5 PTO</span>
-              </template>
-              <template x-if="day.status === 'OFFICE_HALF_SICK'">
-                <span class="inline-block text-[9px] sm:text-[10px] font-bold text-cyan-700 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-900/60 px-0.5 sm:px-1.5 py-0.5 rounded-md">Office +0.5 Sick</span>
-              </template>
-              <template x-if="day.status === 'HOLIDAY'">
-                <span class="inline-block text-[9px] sm:text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/60 px-0.5 sm:px-1.5 py-0.5 rounded-md truncate max-w-full" :title="day.holidayName || 'Holiday'"><span class="sm:hidden">Hol.</span><span class="hidden sm:inline" x-text="day.holidayName || 'Holiday'"></span></span>
-              </template>
-            </div>
-
-            <span x-show="day.isCurrentMonth && !day.isWeekend && !day.status" 
-                  class="hidden sm:inline text-[9px] text-slate-300 dark:text-slate-600 group-hover:text-slate-400">Click to mark</span>
-          </div>
+    <section class="picker">
+      <h2>Pick a type, then tap a weekday</h2>
+      <div class="paints">
+        <template x-for="s in statuses" :key="s.id">
+          <button type="button" class="paint" :aria-pressed="activeStatus === s.id" @click="activeStatus = s.id">
+            <span class="chip" :class="s.id"></span><span x-text="s.label"></span>
+          </button>
         </template>
       </div>
+    </section>
 
-    </div>
+    <section class="tower">
+      <div class="roof"></div>
+      <div class="wall">
+        <div class="sign">
+          <button type="button" @click="prevMonth()" aria-label="Previous month"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="3"><path d="M14 4 7 11l7 7"/></svg></button>
+          <h2 x-text="monthYearLabel"></h2>
+          <button type="button" @click="nextMonth()" aria-label="Next month"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="3"><path d="m8 4 7 7-7 7"/></svg></button>
+        </div>
+        <div class="floors">
+          <template x-for="(n, i) in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']" :key="n"><span class="dow" x-text="i % 6 ? n : n[0]"></span></template>
+          <template x-for="day in calendarDays" :key="day.dateStr">
+            <button type="button" class="win"
+              :class="[day.status || '', day.isToday ? 'today' : '', day.isCurrentMonth ? '' : 'blank', day.isWeekend ? 'bricked' : '']"
+              :disabled="!day.isCurrentMonth || day.isWeekend"
+              :aria-label="dayLabel(day)"
+              @click="setDayStatus(day.dateStr)">
+              <b x-text="day.dayNumber"></b>
+              <span><span class="brief" x-text="day.status === 'HOLIDAY' ? 'Off' : shortLabel(day)"></span><span class="full" x-text="day.status === 'HOLIDAY' && day.holidayName ? day.holidayName : shortLabel(day)"></span></span>
+            </button>
+          </template>
+        </div>
+      </div>
+      <div class="lobby" aria-hidden="true"><i></i><i></i></div>
+    </section>
 
+    <section class="sums">
+      <h2>How the requirement adds up</h2>
+      <dl>
+        <div><dt>Weekdays</dt><dd x-text="metrics.totalBusinessDays"></dd></div>
+        <div><dt>Market holidays</dt><dd x-text="minus(metrics.bankHolidays)"></dd></div>
+        <div><dt>PTO</dt><dd x-text="minus(metrics.ptoDays)"></dd></div>
+        <div><dt>Sick</dt><dd x-text="minus(metrics.sickDays)"></dd></div>
+        <div class="total"><dt>Working days</dt><dd x-text="metrics.netWorkingDays"></dd></div>
+        <div><dt>60% of working days</dt><dd x-text="metrics.rawRequiredExact.toFixed(1)"></dd></div>
+        <div><dt>Rounded up</dt><dd x-text="metrics.requiredOfficeDays"></dd></div>
+      </dl>
+      <div class="foot"><button type="button" class="quiet" @click="resetMonth()">Reset this month</button></div>
+    </section>
   </main>
 
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      lucide.createIcons();
-    });
-
     // Helper: Compute Easter Sunday & Good Friday
     function getGoodFriday(year) {
       const a = year % 19;
@@ -374,6 +308,17 @@
         currentYear: 2026,
         currentMonth: 9, // Oct
         activeStatus: 'OFFICE',
+        statuses: [
+          { id: 'OFFICE', label: 'Office' },
+          { id: 'HOLIDAY', label: 'Market holiday' },
+          { id: 'PTO', label: 'Full PTO' },
+          { id: 'SICK', label: 'Full sick day' },
+          { id: 'HALF_PTO', label: 'Half PTO' },
+          { id: 'HALF_SICK', label: 'Half sick' },
+          { id: 'OFFICE_HALF_PTO', label: 'Office + half PTO' },
+          { id: 'OFFICE_HALF_SICK', label: 'Office + half sick' },
+          { id: 'NONE', label: 'Clear day' }
+        ],
         dayLogs: loadDayLogs(),
 
         init() {
@@ -383,13 +328,10 @@
 
           this.$watch('darkMode', val => localStorage.setItem('wfh_darkMode', val));
           this.$watch('dayLogs', val => localStorage.setItem('wfh_dayLogs', JSON.stringify(val)));
-          
-          this.refreshIcons();
         },
 
         toggleDarkMode() {
           this.darkMode = !this.darkMode;
-          this.refreshIcons();
         },
 
         prevMonth() {
@@ -399,7 +341,6 @@
           } else {
             this.currentMonth--;
           }
-          this.refreshIcons();
         },
 
         nextMonth() {
@@ -409,7 +350,6 @@
           } else {
             this.currentMonth++;
           }
-          this.refreshIcons();
         },
 
         resetMonth() {
@@ -419,7 +359,6 @@
               const dateStr = this.formatDateStr(d);
               delete this.dayLogs[dateStr];
             });
-            this.refreshIcons();
           }
         },
 
@@ -440,7 +379,6 @@
               status: this.activeStatus
             };
           }
-          this.refreshIcons();
         },
 
         get monthYearLabel() {
@@ -597,10 +535,29 @@
           return days;
         },
 
-        refreshIcons() {
-          this.$nextTick(() => {
-            lucide.createIcons();
-          });
+        get statusLine() {
+          const left = this.metrics.requiredOfficeDays - this.metrics.actualOfficeDays;
+          if (left <= 0) return 'Office days done';
+          return left === 1 ? '1 office day to go' : `${left} office days to go`;
+        },
+
+        shortLabel(day) {
+          return day.isWeekend ? '' : ({
+            OFFICE: 'Office', PTO: 'PTO', SICK: 'Sick', HOLIDAY: 'Holiday',
+            HALF_PTO: '½ PTO', HALF_SICK: '½ sick',
+            OFFICE_HALF_PTO: '+½ PTO', OFFICE_HALF_SICK: '+½ sick'
+          })[day.status] || '';
+        },
+
+        dayLabel(day) {
+          const [y, m, d] = day.dateStr.split('-').map(Number);
+          const date = new Date(y, m - 1, d).toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric' });
+          const status = this.statuses.find(s => s.id === day.status);
+          return `${date}, ${day.isWeekend ? 'weekend' : status ? status.label : 'not marked'}${day.isToday ? ', today' : ''}`;
+        },
+
+        minus(n) {
+          return n ? `−${n}` : '0';
         }
       };
     }
